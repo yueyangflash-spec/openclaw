@@ -102,13 +102,7 @@ export function computeRawDiff(originalRaw: string, currentRaw: string): DiffLin
       const addedLines = addedPart.value.split("\n").filter((l) => l !== "");
 
       // Check if this is truly a line modification vs. an add/delete
-      // If removed is a substring of added, it's more like an addition
-      // If added is a substring of removed, it's more like a deletion
-      const isModification =
-        removedLines.length === 1 &&
-        addedLines.length === 1 &&
-        !addedLines[0].includes(removedLines[0]) &&
-        !removedLines[0].includes(addedLines[0]);
+      const isModification = removedLines.length === 1 && addedLines.length === 1;
 
       // Handle single-line modification (only when both lines are truly different)
       if (isModification) {
@@ -198,6 +192,7 @@ export function computeRawDiff(originalRaw: string, currentRaw: string): DiffLin
 export function renderDiffLine(diffLine: DiffLine) {
   if (diffLine.type === "multi") {
     // Compact multi-line diff: show all changed lines without side-by-side
+    const maxLines = Math.max(diffLine.originalLines.length, diffLine.newLines.length);
     return html`
       <div class="config-raw-diff__multi-compact">
         <div class="config-raw-diff__multi-header">
@@ -205,14 +200,22 @@ export function renderDiffLine(diffLine: DiffLine) {
             ${diffLine.originalLines.length}→${diffLine.newLines.length} lines
           </span>
           <span class="config-raw-diff__multi-range">
-            Lines ${diffLine.startLine}-${diffLine.startLine + diffLine.originalLines.length - 1}
+            Lines ${diffLine.startLine}-${diffLine.startLine + maxLines - 1}
           </span>
         </div>
         <div class="config-raw-diff__multi-lines">
+          ${diffLine.originalLines.map(
+            (line, idx) => html`
+              <div class="config-raw-diff__line config-raw-diff__line--removed">
+                <span class="config-raw-diff__line-num">${diffLine.startLine + idx}</span>
+                <span class="config-raw-diff__text">${line}</span>
+              </div>
+            `,
+          )}
           ${diffLine.newLines.map(
             (line, idx) => html`
               <div class="config-raw-diff__line config-raw-diff__line--added">
-                <span class="config-raw-diff__line-num">${diffLine.startLine + idx}</span>
+                <span class="config-raw-diff__line-num">${diffLine.startLine + diffLine.originalLines.length + idx}</span>
                 <span class="config-raw-diff__text">${line}</span>
               </div>
             `,

@@ -1,16 +1,9 @@
 import { html, nothing } from "lit";
 import type { ConfigUiHints } from "../types.ts";
+import { computeDiff, truncateValue, renderRawDiff } from "./config-diff.ts";
 import { hintForPath, humanize, schemaType, type JsonSchema } from "./config-form.shared.ts";
 import { analyzeConfigSchema, renderConfigForm, SECTION_META } from "./config-form.ts";
 import { getTagFilters, replaceTagFilters } from "./config-search.ts";
-import {
-  computeDiff,
-  truncateValue,
-  computeRawDiff,
-  renderDiffLine,
-  renderRawDiff,
-  type DiffLine,
-} from "./config-diff.ts";
 
 export type ConfigProps = {
   raw: string;
@@ -787,7 +780,7 @@ export function renderConfig(props: ConfigProps) {
                                   style="cursor: pointer;"
                                   @click=${() => props.onShowDiffChange(true)}
                                 >
-                                  <span>Here are all the changed lines if you click the "Show Diff" button</span>
+                                  <span>Click to show changed lines</span>
                                 </div>
                               `
                           }
