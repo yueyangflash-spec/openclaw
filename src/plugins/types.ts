@@ -342,7 +342,8 @@ export type PluginHookName =
   | "subagent_spawned"
   | "subagent_ended"
   | "gateway_start"
-  | "gateway_stop";
+  | "gateway_stop"
+  | "before_response_emit";
 
 export const PLUGIN_HOOK_NAMES = [
   "before_model_resolve",
@@ -369,6 +370,7 @@ export const PLUGIN_HOOK_NAMES = [
   "subagent_ended",
   "gateway_start",
   "gateway_stop",
+  "before_response_emit",
 ] as const satisfies readonly PluginHookName[];
 
 type MissingPluginHookNames = Exclude<PluginHookName, (typeof PLUGIN_HOOK_NAMES)[number]>;
@@ -783,6 +785,81 @@ export type PluginHookGatewayStopEvent = {
   reason?: string;
 };
 
+// ============================================================================
+// Response Emit Hook
+// ============================================================================
+
+// before_response_emit hook (modifying — sequential)
+//
+// Error handling: Two layers.
+// 1. Per-handler errors: caught by the hook runner's catchErrors flag (default: true).
+//    A crashing handler is logged and skipped — other handlers still run. This matches
+//    the existing hook runner contract for all hooks and prevents one buggy plugin
+//    from breaking the entire hook pipeline.
+// 2. Infrastructure errors (import failure, runner itself throws): FAIL-CLOSED.
+//    The response is suppressed (assistantTexts + session messages cleared,
+//    messagesSnapshot refreshed). Plugin authors needing crash = blocked at the
+//    per-handler level should set catchErrors: false on their hook runner.
+//
+// Content is raw assistant text (may include reasoning/tool-call artifacts that
+// are stripped in the final delivery pipeline). For PII scanning this is correct
+// (scan the superset), but content-based rewrites should be aware that the
+// delivered text may differ slightly from what the hook sees.
+//
+// Streaming limitation: this hook fires after the LLM prompt completes. In
+// streaming mode, text_delta chunks may already have been delivered to the
+// client incrementally before this hook runs. The hook modifies persisted
+// session history and the final delivered text block, but CANNOT retract
+// content that was already streamed. Plugin authors implementing PII redaction
+// or output policies should be aware that streaming responses may bypass
+// interception. For strict PII guarantees, consider disabling streaming when
+// the plugin is active, or use before_llm_call to block before generation.
+export type PluginHookBeforeResponseEmitEvent = {
+  /**
+   * The final assistant response text about to be delivered.
+   *
+   * **Streaming note:** In streaming mode, this text may have already been
+   * partially or fully delivered to the client via text_delta chunks before
+   * this hook fires. Modifications here affect persisted session history and
+   * the final text block, but cannot retract already-streamed content.
+   *
+   * This is raw text — may include artifacts that are stripped before delivery.
+   */
+  content: string;
+  /** All assistant response texts from the current run (multi-turn).
+   *  Enables full PII redaction across tool-loop iterations.
+   *  Bounded to the original assistantTexts.length — plugins cannot inject messages. */
+  allContent: string[];
+  /** Channel identifier (e.g. "telegram", "discord"). */
+  channel?: string;
+  /** Number of messages in the session at the time of the hook. */
+  messageCount: number;
+};
+
+export type PluginHookBeforeResponseEmitResult = {
+  /** Replace the final response text (first-writer-wins across handlers).
+   *  Mutually exclusive with allContent: whichever field is set first by a
+   *  higher-priority handler blocks the other from being set by later handlers.
+   *  In applyBeforeResponseEmitHook, allContent takes precedence over content
+   *  when both are somehow present in the merged result. */
+  content?: string;
+  /** Replace all assistant texts from the current run (first-writer-wins across handlers).
+   *  Mutually exclusive with content: whichever field is set first by a
+   *  higher-priority handler blocks the other from being set by later handlers.
+   *  Takes precedence over content at the application layer.
+   *
+   *  Length contract: must match `event.allContent.length` for a 1:1 replacement.
+   *  If fewer entries are returned, surplus assistant messages are **removed** from
+   *  session history (not blanked). This is fail-safe for PII redaction but may
+   *  surprise plugins that only intend to modify a subset — always return the full
+   *  array with unmodified entries passed through. */
+  allContent?: string[];
+  /** Block the response entirely (one-way latch). Clears all current-run assistant content from session history. */
+  block?: boolean;
+  /** Reason for blocking (first-writer-wins). */
+  blockReason?: string;
+};
+
 // Hook handler types mapped by hook name
 export type PluginHookHandlerMap = {
   before_model_resolve: (
@@ -881,6 +958,13 @@ export type PluginHookHandlerMap = {
     event: PluginHookGatewayStopEvent,
     ctx: PluginHookGatewayContext,
   ) => Promise<void> | void;
+  before_response_emit: (
+    event: PluginHookBeforeResponseEmitEvent,
+    ctx: PluginHookAgentContext,
+  ) =>
+    | Promise<PluginHookBeforeResponseEmitResult | void>
+    | PluginHookBeforeResponseEmitResult
+    | void;
 };
 
 export type PluginHookRegistration<K extends PluginHookName = PluginHookName> = {
