@@ -76,6 +76,12 @@ function resolveToolErrorWarningPolicy(params: {
   const isMutatingToolError =
     params.lastToolError.mutatingAction ?? isLikelyMutatingToolName(params.lastToolError.toolName);
   if (isMutatingToolError) {
+    // When the assistant already replied, it will explain the failure in its own
+    // words.  Suppress the raw internal warning to avoid leaking implementation
+    // details (paths, char counts, tool names) into user-facing chat (#39631).
+    if (params.hasUserFacingReply) {
+      return { showWarning: false, includeDetails };
+    }
     return { showWarning: true, includeDetails };
   }
   if (params.suppressToolErrors) {
@@ -284,8 +290,9 @@ export function buildEmbeddedRunPayloads(params: {
       verboseLevel: params.verboseLevel,
     });
 
-    // Always surface mutating tool failures so we do not silently confirm actions that did not happen.
-    // Otherwise, keep the previous behavior and only surface non-recoverable failures when no reply exists.
+    // Surface mutating tool failures only when the assistant has not already replied
+    // (a reply explains the failure in context, avoiding internal detail leaks).
+    // For non-mutating tools, surface non-recoverable failures when no reply exists.
     if (warningPolicy.showWarning) {
       const toolSummary = formatToolAggregate(
         params.lastToolError.toolName,
