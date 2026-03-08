@@ -1239,7 +1239,7 @@ export function applyExtraParamsToAgent(
     agent.streamFn = createMoonshotThinkingWrapper(agent.streamFn, moonshotThinkingType);
   }
 
-  if (provider === "kimi-coding" && trigger === "cron") {
+  if (trigger === "cron") {
     agent.streamFn = createKimiCodingAnthropicToolSchemaWrapper(agent.streamFn);
   }
 
