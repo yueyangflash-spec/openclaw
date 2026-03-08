@@ -73,10 +73,10 @@ function mergeProviderModels(implicit: ProviderConfig, explicit: ProviderConfig)
 
     // Refresh capability metadata from the implicit catalog while preserving
     // user-specific fields (cost, headers, compat, etc.) on explicit entries.
-    // reasoning is treated as user-overridable: if the user has explicitly set
-    // it in their config (key present), honour that value; otherwise fall back
-    // to the built-in catalog default so new reasoning models work out of the
-    // box without requiring every user to configure it.
+    // input and reasoning are treated as user-overridable: if the user has
+    // explicitly set them in their config (key present), honour that value;
+    // otherwise fall back to the built-in catalog default so new capabilities
+    // work out of the box without requiring every user to configure them.
     const contextWindow = resolvePreferredTokenLimit({
       explicitPresent: "contextWindow" in explicitModel,
       explicitValue: explicitModel.contextWindow,
@@ -90,7 +90,7 @@ function mergeProviderModels(implicit: ProviderConfig, explicit: ProviderConfig)
 
     return {
       ...explicitModel,
-      input: implicitModel.input,
+      input: "input" in explicitModel ? explicitModel.input : implicitModel.input,
       reasoning: "reasoning" in explicitModel ? explicitModel.reasoning : implicitModel.reasoning,
       ...(contextWindow === undefined ? {} : { contextWindow }),
       ...(maxTokens === undefined ? {} : { maxTokens }),
