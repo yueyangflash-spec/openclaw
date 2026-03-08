@@ -121,3 +121,5 @@ dist/protocol.schema.json
 
 # Synthing
 **/.stfolder/
+CODING_SPEC.md
+openclaw-*.log
