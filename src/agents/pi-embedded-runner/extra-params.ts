@@ -787,19 +787,6 @@ function createMoonshotThinkingWrapper(
 }
 
 /**
- * Kimi Coding's anthropic-messages endpoint uses standard Anthropic tool format.
- * This wrapper is kept for potential future compatibility needs but currently
- * does NOT transform tools, as Kimi expects native Anthropic format.
- */
-function createKimiCodingAnthropicToolSchemaWrapper(baseStreamFn: StreamFn | undefined): StreamFn {
-  const underlying = baseStreamFn ?? streamSimple;
-  return (model, context, options) => {
-    // Kimi Coding uses standard Anthropic tool format - no transformation needed
-    return underlying(model, context, options);
-  };
-}
-
-/**
  * Create a streamFn wrapper that adds OpenRouter app attribution headers
  * and injects reasoning.effort based on the configured thinking level.
  */
@@ -1137,8 +1124,6 @@ export function applyExtraParamsToAgent(
     }
     agent.streamFn = createMoonshotThinkingWrapper(agent.streamFn, moonshotThinkingType);
   }
-
-  agent.streamFn = createKimiCodingAnthropicToolSchemaWrapper(agent.streamFn);
 
   if (provider === "openrouter") {
     log.debug(`applying OpenRouter app attribution headers for ${provider}/${modelId}`);
