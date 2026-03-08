@@ -1,4 +1,5 @@
 import { truncateText } from "./format.ts";
+import { refreshChat } from "./app-chat";
 
 const TOOL_STREAM_LIMIT = 50;
 const TOOL_STREAM_THROTTLE_MS = 80;
@@ -403,6 +404,13 @@ export function handleAgentEvent(host: ToolStreamHost, payload?: AgentEventPaylo
   if (payload.stream === "lifecycle" || payload.stream === "fallback") {
     handleLifecycleFallbackEvent(host as CompactionHost, payload);
     return;
+  }
+
+  if (payload.stream === "chat" || payload.stream === "message") {
+    if (payload.data?.sessionId === (host as any).activeSessionId {
+      void refreshChat(host as any);
+    }
+   return;
   }
 
   if (payload.stream !== "tool") {
